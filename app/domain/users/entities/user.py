@@ -16,6 +16,8 @@ class User:
     email: str
     first_name: str
     last_name: str
+    picture: Optional[str]  # URL de la imagen de perfil de Google
+    domain: str  # Dominio del email para validación corporativa
     roles: List[Role]
     is_active: bool
     created_at: datetime
@@ -32,6 +34,14 @@ class User:
         
         if not self.last_name or not self.last_name.strip():
             raise ValueError("Apellido es requerido")
+        
+        if not self.domain or not self.domain.strip():
+            raise ValueError("Dominio es requerido")
+        
+        # Validar que el email pertenezca al dominio
+        email_domain = self.email.split('@')[1] if '@' in self.email else ''
+        if email_domain != self.domain:
+            raise ValueError(f"Email debe pertenecer al dominio {self.domain}")
         
         if not self.roles:
             raise ValueError("Usuario debe tener al menos un rol")

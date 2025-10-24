@@ -1,5 +1,6 @@
 """Router para endpoints de usuarios"""
 
+import logging
 from typing import Optional
 from uuid import UUID
 
@@ -40,6 +41,7 @@ from app.interfaces.api.schemas import (
 )
 
 router = APIRouter(prefix="/users", tags=["users"])
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -62,6 +64,11 @@ async def create_user(
     command: CreateUserCommand = Depends(get_create_user_command)
 ) -> UserResponse:
     """Crea un nuevo usuario"""
+    logger.info(
+        f"Admin {current_user.email} creando nuevo usuario",
+        extra={"admin_id": str(current_user.id), "new_email": request.email}
+    )
+    
     try:
         dto = CreateUserDTO(
             email=request.email,
@@ -71,6 +78,11 @@ async def create_user(
         )
         
         result = await command.execute(dto, current_user)
+        
+        logger.info(
+            f"Usuario creado exitosamente: {result.email}",
+            extra={"user_id": str(result.id), "created_by": str(current_user.id)}
+        )
         
         return UserResponse(
             id=result.id,
@@ -86,6 +98,10 @@ async def create_user(
         )
         
     except BaseAppException as e:
+        logger.warning(
+            f"Error creando usuario: {e.message}",
+            extra={"admin_id": str(current_user.id), "error_code": e.error_code}
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"message": e.message, "error_code": e.error_code, "details": e.details}
@@ -157,6 +173,11 @@ async def update_user(
     command: UpdateUserCommand = Depends(get_update_user_command)
 ) -> UserResponse:
     """Actualiza un usuario"""
+    logger.info(
+        f"Usuario {current_user.email} actualizando usuario {user_id}",
+        extra={"editor_id": str(current_user.id), "target_user_id": str(user_id)}
+    )
+    
     try:
         dto = UpdateUserDTO(
             first_name=request.first_name,
@@ -268,6 +289,15 @@ async def assign_role(
     command: AssignRoleCommand = Depends(get_assign_role_command)
 ) -> UserResponse:
     """Asigna un rol a un usuario"""
+    logger.info(
+        f"Admin {current_user.email} asignando rol a usuario {user_id}",
+        extra={
+            "admin_id": str(current_user.id),
+            "target_user_id": str(user_id),
+            "new_role": request.role
+        }
+    )
+    
     try:
         dto = AssignRoleDTO(
             user_id=user_id,
@@ -319,8 +349,18 @@ async def deactivate_user(
     command: DeactivateUserCommand = Depends(get_deactivate_user_command)
 ) -> UserResponse:
     """Desactiva un usuario"""
+    logger.info(
+        f"Admin {current_user.email} desactivando usuario {user_id}",
+        extra={"admin_id": str(current_user.id), "target_user_id": str(user_id)}
+    )
+    
     try:
         result = await command.execute(user_id, current_user)
+        
+        logger.info(
+            f"Usuario desactivado: {result.email}",
+            extra={"user_id": str(result.id), "deactivated_by": str(current_user.id)}
+        )
         
         return UserResponse(
             id=result.id,

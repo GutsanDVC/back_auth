@@ -1,6 +1,7 @@
 """Router para endpoints de health check"""
 
-from datetime import datetime
+import logging
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,7 @@ from app.infrastructure.db import get_db
 from app.interfaces.api.schemas import HealthResponse
 
 router = APIRouter(prefix="/health", tags=["health"])
+logger = logging.getLogger(__name__)
 
 
 @router.get(
@@ -32,12 +34,16 @@ async def health_check(
     try:
         # Ejecutar una query simple para verificar la conexión
         await db.execute("SELECT 1")
-    except Exception:
+    except Exception as e:
         database_status = "disconnected"
+        logger.error(
+            f"Health check falló: Base de datos desconectada - {str(e)}",
+            exc_info=True
+        )
     
     return HealthResponse(
         status="healthy" if database_status == "connected" else "unhealthy",
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         version=settings.VERSION,
         database=database_status
     )
@@ -54,7 +60,7 @@ async def health_check(
 )
 async def readiness_check() -> dict:
     """Endpoint de readiness check para Kubernetes"""
-    return {"status": "ready", "timestamp": datetime.utcnow()}
+    return {"status": "ready", "timestamp": datetime.now(timezone.utc)}
 
 
 @router.get(
@@ -68,4 +74,4 @@ async def readiness_check() -> dict:
 )
 async def liveness_check() -> dict:
     """Endpoint de liveness check para Kubernetes"""
-    return {"status": "alive", "timestamp": datetime.utcnow()}
+    return {"status": "alive", "timestamp": datetime.now(timezone.utc)}

@@ -5,8 +5,10 @@ import logging
 import sys
 import uuid
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Optional
+from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 
 from app.core.config import settings
 
@@ -20,7 +22,7 @@ class JSONFormatter(logging.Formatter):
     
     def format(self, record: logging.LogRecord) -> str:
         log_entry = {
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -58,10 +60,54 @@ def setup_logging() -> None:
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
     
-    # Crear handler para stdout
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JSONFormatter())
-    root_logger.addHandler(handler)
+    # Crear directorio de logs si no existe
+    logs_dir = Path("logs")
+    logs_dir.mkdir(exist_ok=True)
+    
+    # Formato JSON para todos los handlers
+    json_formatter = JSONFormatter()
+    
+    # 1. Handler para stdout (consola)
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(json_formatter)
+    root_logger.addHandler(console_handler)
+    
+    # 2. Handler para archivo general con rotación por tamaño
+    # Mantiene archivos de hasta 10MB, guarda los últimos 5 archivos
+    file_handler = RotatingFileHandler(
+        logs_dir / "app.log",
+        maxBytes=10 * 1024 * 1024,  # 10 MB
+        backupCount=5,
+        encoding="utf-8"
+    )
+    file_handler.setFormatter(json_formatter)
+    root_logger.addHandler(file_handler)
+    
+    # 3. Handler para logs de error separados
+    error_handler = RotatingFileHandler(
+        logs_dir / "error.log",
+        maxBytes=10 * 1024 * 1024,  # 10 MB
+        backupCount=5,
+        encoding="utf-8"
+    )
+    error_handler.setLevel(logging.ERROR)
+    error_handler.setFormatter(json_formatter)
+    root_logger.addHandler(error_handler)
+    
+    # 4. Handler para logs de seguridad/autenticación (rotación diaria)
+    security_handler = TimedRotatingFileHandler(
+        logs_dir / "security.log",
+        when="midnight",
+        interval=1,
+        backupCount=30,  # Mantener últimos 30 días
+        encoding="utf-8"
+    )
+    security_handler.setFormatter(json_formatter)
+    
+    # Crear logger específico para seguridad
+    security_logger = logging.getLogger("security")
+    security_logger.addHandler(security_handler)
+    security_logger.setLevel(logging.INFO)
     
     # Configurar loggers específicos
     logging.getLogger("uvicorn.access").disabled = True

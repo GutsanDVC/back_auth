@@ -57,6 +57,8 @@ class SQLAlchemyUserRepository(UserRepositoryPort):
         user_model.email = user.email
         user_model.first_name = user.first_name
         user_model.last_name = user.last_name
+        user_model.picture = user.picture      
+        user_model.domain = user.domain       
         user_model.roles = json.dumps([role.value for role in user.roles])
         user_model.is_active = user.is_active
         user_model.updated_at = user.updated_at
@@ -144,6 +146,8 @@ class SQLAlchemyUserRepository(UserRepositoryPort):
             email=model.email,
             first_name=model.first_name,
             last_name=model.last_name,
+            picture=model.picture,  
+            domain=model.domain,    
             roles=roles,
             is_active=model.is_active,
             created_at=model.created_at,
@@ -158,6 +162,8 @@ class SQLAlchemyUserRepository(UserRepositoryPort):
             email=entity.email,
             first_name=entity.first_name,
             last_name=entity.last_name,
+            picture=entity.picture,  
+            domain=entity.domain,   
             roles=json.dumps([role.value for role in entity.roles]),
             is_active=entity.is_active,
             created_at=entity.created_at,

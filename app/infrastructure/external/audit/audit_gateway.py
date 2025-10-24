@@ -1,6 +1,6 @@
 """Gateway para servicio de auditoría externo"""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict
 from uuid import UUID
 
@@ -28,7 +28,7 @@ class AuditGateway(AuditServicePort):
             "resource_type": "user",
             "resource_id": str(user.id),
             "actor_id": str(created_by),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "details": {
                 "user_email": user.email,
                 "user_roles": [role.value for role in user.roles],
@@ -45,7 +45,7 @@ class AuditGateway(AuditServicePort):
             "resource_type": "user",
             "resource_id": str(user.id),
             "actor_id": str(updated_by),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "details": {
                 "user_email": user.email,
                 "user_roles": [role.value for role in user.roles],
@@ -63,7 +63,7 @@ class AuditGateway(AuditServicePort):
             "resource_type": "user",
             "resource_id": str(user.id),
             "actor_id": str(deactivated_by),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "details": {
                 "user_email": user.email,
                 "user_roles": [role.value for role in user.roles],
@@ -81,7 +81,7 @@ class AuditGateway(AuditServicePort):
             "resource_type": "user",
             "resource_id": str(user.id),
             "actor_id": str(assigned_by),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "details": {
                 "user_email": user.email,
                 "assigned_role": role,

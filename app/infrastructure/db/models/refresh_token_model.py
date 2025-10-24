@@ -15,7 +15,7 @@ class RefreshTokenModel(Base):
     """Modelo SQLAlchemy para RefreshToken"""
     
     __tablename__ = "refresh_tokens"
-    __table_args__ = {'schema': settings.DB_ESQUEMA}
+    __table_args__ = {'schema': settings.DB_ESQUEMA, 'extend_existing': True}
     
     id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), 

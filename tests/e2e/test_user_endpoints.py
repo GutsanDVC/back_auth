@@ -1,6 +1,6 @@
 """Tests end-to-end para endpoints de usuarios"""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
@@ -58,9 +58,9 @@ class TestUserEndpoints:
         }
         
         # Mock de dependencias
-        with patch('app.interfaces.api.dependencies.get_user_repository') as mock_repo, \
-             patch('app.interfaces.api.dependencies.get_email_service') as mock_email, \
-             patch('app.interfaces.api.dependencies.get_audit_service') as mock_audit:
+        with patch('app.api.dependencies.get_user_repository') as mock_repo, \
+             patch('app.api.dependencies.get_email_service') as mock_email, \
+             patch('app.api.dependencies.get_audit_service') as mock_audit:
             
             # Configurar mocks
             mock_repo_instance = mock_repo.return_value
@@ -103,7 +103,7 @@ class TestUserEndpoints:
         mock_get_current_user.return_value = mock_current_user
         user_id = uuid4()
         
-        with patch('app.interfaces.api.dependencies.get_user_repository') as mock_repo:
+        with patch('app.api.dependencies.get_user_repository') as mock_repo:
             mock_repo_instance = mock_repo.return_value
             mock_repo_instance.get_by_id.return_value = Mock(
                 id=user_id,

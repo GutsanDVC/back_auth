@@ -22,7 +22,7 @@ from app.application.users import (
 from app.core.exceptions import BaseAppException
 from app.core.security import CurrentUser
 from app.infrastructure.auth import get_current_user, require_admin, require_manager_or_admin
-from app.interfaces.api.dependencies import (
+from app.api.dependencies import (
     get_create_user_command,
     get_update_user_command,
     get_assign_role_command,
@@ -31,7 +31,7 @@ from app.interfaces.api.dependencies import (
     get_list_users_query,
     get_search_users_query
 )
-from app.interfaces.api.schemas import (
+from app.api.schemas import (
     UserCreateRequest,
     UserUpdateRequest,
     AssignRoleRequest,

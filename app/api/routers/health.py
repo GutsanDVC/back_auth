@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.infrastructure.db import get_db
-from app.interfaces.api.schemas import HealthResponse
+from app.api.schemas import HealthResponse
 
 router = APIRouter(prefix="/health", tags=["health"])
 logger = logging.getLogger(__name__)

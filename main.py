@@ -13,8 +13,7 @@ from app.core.config import settings
 from app.core.logger import setup_logging
 from app.core.initialization import initialize_auth_system
 from app.infrastructure.db import create_tables
-from app.interfaces.api import auth_router, health_router, users_router, well_known_router
-
+from app.api.routers import auth, health, users, well_known
 logger = logging.getLogger(__name__)
 
 
@@ -170,10 +169,13 @@ async def logging_middleware(request: Request, call_next):
     return response
 
 # Registrar routers
-app.include_router(health_router)
-app.include_router(well_known_router)  # Endpoints .well-known sin prefijo
-app.include_router(auth_router)  # Endpoints de autenticación sin prefijo
-app.include_router(users_router, prefix=settings.API_V1_PREFIX)  # Endpoints de gestión de usuarios con prefijo
+app.include_router(health)
+app.include_router(well_known)  # Endpoints .well-known sin prefijo
+# Endpoints públicos base
+app.include_router(auth)  # Mantiene rutas como /auth/login/google
+
+# Endpoints versionados
+app.include_router(users, prefix=settings.API_V1_PREFIX)  # Gestión de usuarios bajo prefijo
 
 # Endpoint raíz
 @app.get("/")

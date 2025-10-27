@@ -1,84 +1,142 @@
-"""Implementación del repositorio de usuarios usando SQLAlchemy"""
+"""Repositorio de usuarios utilizando consultas SQL crudas"""
 
 import json
 from typing import List, Optional
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.users.ports import UserRepositoryPort
+from app.core.config import settings
 from app.core.security import Role
 from app.domain.users.entities import User
-from app.infrastructure.db.models import UserModel
 
 
 class SQLAlchemyUserRepository(UserRepositoryPort):
-    """Implementación SQLAlchemy del repositorio de usuarios"""
-    
+    """Repositorio basado en SQL crudo para usuarios"""
+
     def __init__(self, session: AsyncSession):
         self.session = session
+        self.schema = settings.DB_ESQUEMA
     
     async def create(self, user: User) -> User:
         """Crea un nuevo usuario"""
-        user_model = self._to_model(user)
-        self.session.add(user_model)
-        await self.session.flush()
-        await self.session.refresh(user_model)
-        return self._to_entity(user_model)
+        query = text(
+            f"""
+            INSERT INTO {self.schema}.users (
+                id, email, first_name, last_name, picture, domain, roles,
+                is_active, created_at, updated_at, last_login
+            )
+            VALUES (
+                :id, :email, :first_name, :last_name, :picture, :domain, :roles,
+                :is_active, :created_at, :updated_at, :last_login
+            )
+            RETURNING
+                id, email, first_name, last_name, picture, domain, roles,
+                is_active, created_at, updated_at, last_login
+            """
+        )
+
+        params = {
+            "id": user.id,
+            "email": user.email.lower(),
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "picture": user.picture,
+            "domain": user.domain,
+            "roles": json.dumps([role.value for role in user.roles]),
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+            "updated_at": user.updated_at,
+            "last_login": user.last_login,
+        }
+
+        result = await self.session.execute(query, params)
+        row = result.mappings().one()
+        return self._row_to_entity(row)
     
     async def get_by_id(self, user_id: UUID) -> Optional[User]:
         """Obtiene un usuario por ID"""
-        stmt = select(UserModel).where(UserModel.id == user_id)
-        result = await self.session.execute(stmt)
-        user_model = result.scalar_one_or_none()
-        
-        if user_model:
-            return self._to_entity(user_model)
-        return None
+        query = text(
+            f"""
+            SELECT id, email, first_name, last_name, picture, domain, roles,
+                   is_active, created_at, updated_at, last_login
+            FROM {self.schema}.users
+            WHERE id = :user_id
+            """
+        )
+
+        result = await self.session.execute(query, {"user_id": user_id})
+        row = result.mappings().one_or_none()
+        return self._row_to_entity(row) if row else None
     
     async def get_by_email(self, email: str) -> Optional[User]:
         """Obtiene un usuario por email"""
-        stmt = select(UserModel).where(UserModel.email == email.lower())
-        result = await self.session.execute(stmt)
-        user_model = result.scalar_one_or_none()
-        
-        if user_model:
-            return self._to_entity(user_model)
-        return None
+        query = text(
+            f"""
+            SELECT id, email, first_name, last_name, picture, domain, roles,
+                   is_active, created_at, updated_at, last_login
+            FROM {self.schema}.users
+            WHERE email = :email
+            """
+        )
+
+        result = await self.session.execute(query, {"email": email.lower()})
+        row = result.mappings().one_or_none()
+        return self._row_to_entity(row) if row else None
     
     async def update(self, user: User) -> User:
         """Actualiza un usuario"""
-        stmt = select(UserModel).where(UserModel.id == user.id)
-        result = await self.session.execute(stmt)
-        user_model = result.scalar_one()
-        
-        # Actualizar campos
-        user_model.email = user.email
-        user_model.first_name = user.first_name
-        user_model.last_name = user.last_name
-        user_model.picture = user.picture      
-        user_model.domain = user.domain       
-        user_model.roles = json.dumps([role.value for role in user.roles])
-        user_model.is_active = user.is_active
-        user_model.updated_at = user.updated_at
-        user_model.last_login = user.last_login
-        
-        await self.session.flush()
-        await self.session.refresh(user_model)
-        return self._to_entity(user_model)
+        query = text(
+            f"""
+            UPDATE {self.schema}.users
+            SET
+                email = :email,
+                first_name = :first_name,
+                last_name = :last_name,
+                picture = :picture,
+                domain = :domain,
+                roles = :roles,
+                is_active = :is_active,
+                updated_at = :updated_at,
+                last_login = :last_login
+            WHERE id = :id
+            RETURNING
+                id, email, first_name, last_name, picture, domain, roles,
+                is_active, created_at, updated_at, last_login
+            """
+        )
+
+        params = {
+            "id": user.id,
+            "email": user.email.lower(),
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "picture": user.picture,
+            "domain": user.domain,
+            "roles": json.dumps([role.value for role in user.roles]),
+            "is_active": user.is_active,
+            "updated_at": user.updated_at,
+            "last_login": user.last_login,
+        }
+
+        result = await self.session.execute(query, params)
+        row = result.mappings().one()
+        return self._row_to_entity(row)
     
     async def delete(self, user_id: UUID) -> bool:
         """Elimina un usuario (soft delete - marca como inactivo)"""
-        stmt = select(UserModel).where(UserModel.id == user_id)
-        result = await self.session.execute(stmt)
-        user_model = result.scalar_one_or_none()
-        
-        if user_model:
-            user_model.is_active = False
-            await self.session.flush()
-            return True
-        return False
+        query = text(
+            f"""
+            UPDATE {self.schema}.users
+            SET is_active = FALSE
+            WHERE id = :user_id AND is_active = TRUE
+            """
+        )
+
+        result = await self.session.execute(query, {"user_id": user_id})
+        return result.rowcount > 0
     
     async def list_users(
         self,
@@ -88,25 +146,33 @@ class SQLAlchemyUserRepository(UserRepositoryPort):
         is_active: Optional[bool] = None
     ) -> List[User]:
         """Lista usuarios con filtros opcionales"""
-        stmt = select(UserModel)
-        
-        # Aplicar filtros
         conditions = []
+        params = {"skip": skip, "limit": limit}
+
         if email:
-            conditions.append(UserModel.email.ilike(f"%{email}%"))
+            conditions.append("email ILIKE :email")
+            params["email"] = f"%{email}%"
         if is_active is not None:
-            conditions.append(UserModel.is_active == is_active)
-        
-        if conditions:
-            stmt = stmt.where(and_(*conditions))
-        
-        # Aplicar paginación y ordenamiento
-        stmt = stmt.order_by(UserModel.created_at.desc()).offset(skip).limit(limit)
-        
-        result = await self.session.execute(stmt)
-        user_models = result.scalars().all()
-        
-        return [self._to_entity(model) for model in user_models]
+            conditions.append("is_active = :is_active")
+            params["is_active"] = is_active
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+        query = text(
+            f"""
+            SELECT id, email, first_name, last_name, picture, domain, roles,
+                   is_active, created_at, updated_at, last_login
+            FROM {self.schema}.users
+            {where_clause}
+            ORDER BY created_at DESC
+            OFFSET :skip
+            LIMIT :limit
+            """
+        )
+
+        result = await self.session.execute(query, params)
+        rows = result.mappings().all()
+        return [self._row_to_entity(row) for row in rows]
     
     async def count_users(
         self,
@@ -114,59 +180,57 @@ class SQLAlchemyUserRepository(UserRepositoryPort):
         is_active: Optional[bool] = None
     ) -> int:
         """Cuenta usuarios con filtros opcionales"""
-        stmt = select(func.count(UserModel.id))
-        
-        # Aplicar filtros
         conditions = []
+        params = {}
+
         if email:
-            conditions.append(UserModel.email.ilike(f"%{email}%"))
+            conditions.append("email ILIKE :email")
+            params["email"] = f"%{email}%"
         if is_active is not None:
-            conditions.append(UserModel.is_active == is_active)
-        
-        if conditions:
-            stmt = stmt.where(and_(*conditions))
-        
-        result = await self.session.execute(stmt)
-        return result.scalar()
+            conditions.append("is_active = :is_active")
+            params["is_active"] = is_active
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+        query = text(
+            f"""
+            SELECT COUNT(id) AS total
+            FROM {self.schema}.users
+            {where_clause}
+            """
+        )
+
+        result = await self.session.execute(query, params)
+        return result.scalar_one()
     
     async def exists_by_email(self, email: str) -> bool:
         """Verifica si existe un usuario con el email dado"""
-        stmt = select(func.count(UserModel.id)).where(UserModel.email == email.lower())
-        result = await self.session.execute(stmt)
-        count = result.scalar()
-        return count > 0
-    
-    def _to_entity(self, model: UserModel) -> User:
-        """Convierte modelo SQLAlchemy a entidad de dominio"""
-        roles_data = json.loads(model.roles)
-        roles = [Role(role) for role in roles_data]
-        
-        return User(
-            id=model.id,
-            email=model.email,
-            first_name=model.first_name,
-            last_name=model.last_name,
-            picture=model.picture,  
-            domain=model.domain,    
-            roles=roles,
-            is_active=model.is_active,
-            created_at=model.created_at,
-            updated_at=model.updated_at,
-            last_login=model.last_login
+        query = text(
+            f"""
+            SELECT COUNT(id) AS total
+            FROM {self.schema}.users
+            WHERE email = :email
+            """
         )
+
+        result = await self.session.execute(query, {"email": email.lower()})
+        return result.scalar_one() > 0
     
-    def _to_model(self, entity: User) -> UserModel:
-        """Convierte entidad de dominio a modelo SQLAlchemy"""
-        return UserModel(
-            id=entity.id,
-            email=entity.email,
-            first_name=entity.first_name,
-            last_name=entity.last_name,
-            picture=entity.picture,  
-            domain=entity.domain,   
-            roles=json.dumps([role.value for role in entity.roles]),
-            is_active=entity.is_active,
-            created_at=entity.created_at,
-            updated_at=entity.updated_at,
-            last_login=entity.last_login
+    def _row_to_entity(self, row) -> User:
+        """Convierte un registro SQL a entidad de dominio"""
+        roles_data = json.loads(row["roles"])
+        roles = [Role(role) for role in roles_data]
+
+        return User(
+            id=row["id"],
+            email=row["email"],
+            first_name=row["first_name"],
+            last_name=row["last_name"],
+            picture=row["picture"],
+            domain=row["domain"],
+            roles=roles,
+            is_active=row["is_active"],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+            last_login=row["last_login"],
         )

@@ -20,7 +20,7 @@ from app.infrastructure.db.repositories import (
     AuditLogRepository
 )
 from app.infrastructure.db.session import get_db
-from app.interfaces.api.schemas.auth_schemas import (
+from app.api.schemas.auth_schemas import (
     GoogleLoginRequest,
     LoginResponse,
     RefreshResponse,

@@ -9,7 +9,7 @@ from app.application.auth import JWKSService
 from app.infrastructure.auth.jwt_service import JWTService
 from app.infrastructure.db.repositories import JWKSKeyRepository
 from app.infrastructure.db.session import get_db
-from app.interfaces.api.schemas.auth_schemas import JWKSResponse, OpenIDConfiguration, HealthResponse
+from app.api.schemas.auth_schemas import JWKSResponse, OpenIDConfiguration, HealthResponse
 
 router = APIRouter(tags=["well-known"])
 logger = logging.getLogger(__name__)

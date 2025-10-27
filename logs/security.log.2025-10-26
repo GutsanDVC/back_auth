@@ -1,0 +1,6 @@
+{"timestamp": "2025-10-26T15:20:35.804944+00:00Z", "level": "ERROR", "logger": "security", "message": "Error durante login: [Errno 10060] Connect call failed ('192.168.10.16', 5432)", "trace_id": null, "user_id": null}
+{"timestamp": "2025-10-26T16:07:11.677704+00:00Z", "level": "INFO", "logger": "security", "message": "Login exitoso: bastian.gutierrez@flesan.cl", "trace_id": null, "user_id": null}
+{"timestamp": "2025-10-27T00:12:19.413102+00:00Z", "level": "INFO", "logger": "security", "message": "Login exitoso: bastian.gutierrez@flesan.cl", "trace_id": null, "user_id": null}
+{"timestamp": "2025-10-27T00:22:46.773592+00:00Z", "level": "INFO", "logger": "security", "message": "Login exitoso: bastian.gutierrez@flesan.cl", "trace_id": null, "user_id": null}
+{"timestamp": "2025-10-27T00:23:58.343101+00:00Z", "level": "INFO", "logger": "security", "message": "Login exitoso: bastian.gutierrez@flesan.cl", "trace_id": null, "user_id": null}
+{"timestamp": "2025-10-27T00:36:15.854102+00:00Z", "level": "INFO", "logger": "security", "message": "Login exitoso: bastian.gutierrez@flesan.cl", "trace_id": null, "user_id": null}

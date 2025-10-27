@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     COOKIE_NAME: str = "session"
     COOKIE_SECURE: bool = Field(False, description="Usar cookies seguras (HTTPS). False para desarrollo local.")
     COOKIE_SAMESITE: str = Field("lax", description="SameSite policy para cookies (none, lax, strict)")
+    USER_TOKEN_COOKIE_NAME: str = "user_token"
     
     # --------------------------------------------------
     # Logging

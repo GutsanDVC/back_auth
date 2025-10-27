@@ -12,6 +12,7 @@ from app.core.exceptions import BaseAppException, AuthenticationError, Validatio
 from app.application.auth import AuthService, TokenService
 from app.infrastructure.auth.google_oauth_service import GoogleOAuthService
 from app.infrastructure.auth.jwt_service import JWTService
+from app.infrastructure.auth.user_token_service import UserTokenService
 from app.infrastructure.db.repositories import (
     SQLAlchemyUserRepository,
     RefreshTokenRepository,
@@ -97,6 +98,7 @@ async def login_google(
     http_request: Request,
     response: Response,
     auth_service: AuthService = Depends(get_auth_service),
+    user_token_service: UserTokenService = Depends(lambda: UserTokenService()),
     client_ip: Optional[str] = Depends(get_client_ip),
     user_agent: Optional[str] = Depends(get_user_agent)
 ):
@@ -129,6 +131,28 @@ async def login_google(
             path="/auth",
             max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60
         )
+
+        # Generar y configurar cookie de user_token (HS256 con SECRET_KEY)
+        try:
+            user_info = login_result["user"]
+            user_token = user_token_service.create_user_token(
+                user_id=str(user_info["id"]),
+                email=user_info["email"],
+                name=user_info.get("name"),
+                session_id=login_result["session_id"],
+            )
+            print(user_token)
+            response.set_cookie(
+                key=settings.USER_TOKEN_COOKIE_NAME,
+                value=user_token,
+                httponly=True,
+                secure=settings.COOKIE_SECURE,
+                samesite=settings.COOKIE_SAMESITE,
+                path="/",
+                max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            )
+        except Exception as e:
+            logger.warning("No se pudo generar user_token: %s", str(e))
         
         logger.info(
             "Login exitoso",
@@ -191,6 +215,7 @@ async def refresh_token(
     http_request: Request,
     response: Response,
     auth_service: AuthService = Depends(get_auth_service),
+    user_token_service: UserTokenService = Depends(lambda: UserTokenService()),
     client_ip: Optional[str] = Depends(get_client_ip),
     user_agent: Optional[str] = Depends(get_user_agent)
 ):
@@ -244,6 +269,27 @@ async def refresh_token(
             path="/auth",
             max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60
         )
+
+        # Regenerar cookie de user_token para la nueva sesión
+        try:
+            user_info = refresh_result["user"]
+            user_token = user_token_service.create_user_token(
+                user_id=str(user_info["id"]),
+                email=user_info["email"],
+                name=user_info.get("name"),
+                session_id=refresh_result["session_id"],
+            )
+            response.set_cookie(
+                key=settings.USER_TOKEN_COOKIE_NAME,
+                value=user_token,
+                httponly=True,
+                secure=settings.COOKIE_SECURE,
+                samesite=settings.COOKIE_SAMESITE,
+                path="/",
+                max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            )
+        except Exception as e:
+            logger.warning("No se pudo regenerar user_token: %s", str(e))
         
         logger.info(
             "Refresh token exitoso",
@@ -331,6 +377,14 @@ async def logout(
             path="/auth",
             secure=settings.COOKIE_SECURE,
             samesite=settings.COOKIE_SAMESITE
+        )
+
+        # Limpiar cookie de user_token
+        response.delete_cookie(
+            key=settings.USER_TOKEN_COOKIE_NAME,
+            path="/",
+            secure=settings.COOKIE_SECURE,
+            samesite=settings.COOKIE_SAMESITE,
         )
         
         logger.info(
